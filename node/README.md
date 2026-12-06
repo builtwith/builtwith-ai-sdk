@@ -2,13 +2,13 @@
 
 ## Current API endpoints
 
-Uses Domain v26, Lists v13, Relationships v5, and MCP Registry v2 where supported. Existing unversioned registry methods now use v2; explicit v2 aliases remain available. Registry JSON is an array with per-endpoint tools and discovery `Overview` objects.
+Existing unversioned registry methods now use v2; explicit v2 aliases remain available. Registry JSON is an array with per-endpoint tools and discovery `Overview` objects.
 
 Relationships requests return one page (up to 1000 records). Pass `next_page` as `PAGE` while `more_results` is true, keeping the lookup domain and IP option unchanged. `OFFSET` and `SKIP` are not supported. Bulk Domain retains its separate `/v23/domain/bulk` routes.
 
-## Domain API v26
+## Domain API
 
-Domain lookups now use API v26. Technology records include numeric `confidence` scores from 0 to 1. Full JSON responses include `Meta.company_reg`, an array of company registration records with string `type` and `number` fields; registration numbers preserve leading zeros. The array is empty when unavailable or metadata is excluded. See the [API reference](https://api.builtwith.com/llms.txt). Full domain methods preserve both fields; live technology lookups include `confidence` and return technology records only. The Node.js and .NET SDKs access v26 through the configured MCP server, which must support v26.
+Domain metadata includes ranked `BusinessModel`, `TargetCustomer`, and `CustomerSize` arrays. Each entry has a `Name` and a `Likelihood` score from 0 to 100. Technology records include numeric `confidence` scores from 0 to 1. Full JSON responses include `Meta.company_reg`, an array of company registration records with string `type` and `number` fields; registration numbers preserve leading zeros. The array is empty when unavailable or metadata is excluded. See the [API reference](https://api.builtwith.com/llms.txt). Full domain methods preserve metadata; live technology lookups include `confidence` and return technology records only.
 
 Official SDK for the [BuiltWith](https://builtwith.com) MCP API. Available for **Node.js** and **.NET**.
 
@@ -58,7 +58,8 @@ if (result.ok) {
 | `domain_lookup_live({ domain })` | Root domain | Live technology lookup |
 | `domain_lookup({ lookup })` | Root domain | Full domain API data |
 | `change({ lookup, since? })` | Root domain or domain array | Technology additions/removals since a date |
-| `lists({ tech, otherTechs?, filters? })` | Technology name | Sites using a technology; supports numeric filters such as `REVENUE`, `SPEND`, and `EMPLOYEES` |
+| `lists({ tech, otherTechs?, business_model?, meta?, filters?, ... })` | Technology name | Sites using a technology with optional business classifications and numeric filters such as `REVENUE`, `SPEND`, and `EMPLOYEES` |
+| `ecommerce_categories()`, `primary_businesses()` | — | List valid category and primary business filter IDs |
 | `relationships({ lookup })` | Root domain | Related websites |
 | `free_summary({ lookup })` | Root domain | Free category/group counts |
 | `company_to_url({ company })` | Company name | Domains from a company name |
@@ -135,7 +136,8 @@ All methods accept a `CancellationToken` as an optional last parameter.
 |---|---|---|
 | `domain_lookup_live(domain)` | `string` | Live technology lookup |
 | `domain_lookup(lookup)` | `string` | Full domain API data |
-| `lists(tech, otherTechs?, offset?, country?, since?, filters?)` | `string` | Sites using a technology; supports numeric filters such as `REVENUE`, `SPEND`, and `EMPLOYEES` |
+| `lists(tech, ..., businessModel?, targetCustomer?, customerSize?, meta?)` | `string` | Sites using a technology with optional business classifications and numeric filters such as `REVENUE`, `SPEND`, and `EMPLOYEES` |
+| `ecommerce_categories()`, `primary_businesses()` | — | List valid category and primary business filter IDs |
 | `relationships(lookup)` | `string` | Related websites |
 | `free_summary(lookup)` | `string` | Free category/group counts |
 | `company_to_url(company)` | `string` | Domains from a company name |

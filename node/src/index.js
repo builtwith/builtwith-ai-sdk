@@ -137,7 +137,7 @@ function _http_post(url_str, body, headers, timeout_ms) {
 
 class BuiltWithClient {
   constructor(api_key, options = {}) {
-    if (!api_key || typeof api_key !== 'string') {
+    if (api_key !== undefined && (!api_key || typeof api_key !== 'string')) {
       throw new Error('api_key is required');
     }
     this._api_key = api_key;
@@ -148,7 +148,10 @@ class BuiltWithClient {
 
   // ── Request pipeline ───────────────────────────────────────────────────────
 
-  async _request(mcp_tool, params) {
+  async _request(mcp_tool, params, requiresKey = true) {
+    if (requiresKey && !this._api_key) {
+      return _err(new BuiltWithError('AUTH_ERROR', 'This tool requires an API key.', 0), mcp_tool);
+    }
     const body = {
       jsonrpc: '2.0',
       method: 'tools/call',
@@ -156,7 +159,7 @@ class BuiltWithClient {
       id: Date.now().toString(),
     };
 
-    const headers = { Authorization: `Bearer ${this._api_key}` };
+    const headers = this._api_key ? { Authorization: `Bearer ${this._api_key}` } : {};
 
     let last_error = null;
     for (let attempt = 0; attempt <= this._max_retries; attempt++) {
@@ -270,6 +273,14 @@ class BuiltWithClient {
       ...rest,
       ...(filters && Object.keys(filters).length ? { filters } : {}),
     });
+  }
+
+  async ecommerce_categories() {
+    return this._request('lists-ecommerce-categories', {}, false);
+  }
+
+  async primary_businesses() {
+    return this._request('lists-primary-businesses', {}, false);
   }
 
   async relationships(params) {

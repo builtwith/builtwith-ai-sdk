@@ -31,9 +31,14 @@ namespace BuiltWith.Sdk
         private readonly int _maxRetries;
         private readonly bool _ownsHttpClient;
 
+        public BuiltWithClient() : this(null, null, DefaultMaxRetries, null, publicOnly: true) { }
+
         public BuiltWithClient(string apiKey, string endpoint = null, int maxRetries = DefaultMaxRetries, HttpClient httpClient = null)
+            : this(apiKey, endpoint, maxRetries, httpClient, publicOnly: false) { }
+
+        private BuiltWithClient(string apiKey, string endpoint, int maxRetries, HttpClient httpClient, bool publicOnly)
         {
-            if (string.IsNullOrEmpty(apiKey))
+            if (!publicOnly && string.IsNullOrEmpty(apiKey))
                 throw new ArgumentException("apiKey is required", nameof(apiKey));
 
             _apiKey = apiKey;
@@ -51,7 +56,8 @@ namespace BuiltWith.Sdk
                 _ownsHttpClient = true;
             }
 
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+            if (!publicOnly)
+                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
             _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         }
@@ -136,8 +142,11 @@ namespace BuiltWith.Sdk
 
         // ── Request pipeline ─────────────────────────────────────────────────
 
-        private async Task<SdkResult> RequestAsync(string mcpTool, object arguments, CancellationToken ct = default)
+        private async Task<SdkResult> RequestAsync(string mcpTool, object arguments, CancellationToken ct = default, bool requiresKey = true)
         {
+            if (requiresKey && string.IsNullOrEmpty(_apiKey))
+                return Err(new BuiltWithException("AUTH_ERROR", "This tool requires an API key.", 0), mcpTool);
+
             var requestId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
             var rpcRequest = new JsonRpcRequest
             {
@@ -280,7 +289,12 @@ namespace BuiltWith.Sdk
             return change(string.Join(",", lookups), since, ct);
         }
 
-        public Task<SdkResult> lists(string tech, string otherTechs = null, string offset = null, string country = null, string since = null, IDictionary<string, string> filters = null, CancellationToken ct = default)
+        public Task<SdkResult> lists(string tech, string otherTechs, string offset, string country, string since, IDictionary<string, string> filters, CancellationToken ct) =>
+            lists(tech, otherTechs, offset, country, since, filters, ct, meta: false);
+
+        public Task<SdkResult> lists(string tech, string otherTechs = null, string offset = null, string country = null, string since = null, IDictionary<string, string> filters = null, CancellationToken ct = default,
+            string ecommerceCategory = null, string primaryBusiness = null,
+            string businessModel = null, string targetCustomer = null, string customerSize = null, bool meta = false)
         {
             ValidateString("tech", tech);
             var arguments = new Dictionary<string, object>
@@ -291,6 +305,12 @@ namespace BuiltWith.Sdk
             if (!string.IsNullOrEmpty(offset)) arguments["offset"] = offset;
             if (!string.IsNullOrEmpty(country)) arguments["country"] = country;
             if (!string.IsNullOrEmpty(since)) arguments["since"] = since;
+            if (!string.IsNullOrEmpty(ecommerceCategory)) arguments["ecommerce_category"] = ecommerceCategory;
+            if (!string.IsNullOrEmpty(primaryBusiness)) arguments["primary_business"] = primaryBusiness;
+            if (!string.IsNullOrEmpty(businessModel)) arguments["business_model"] = businessModel;
+            if (!string.IsNullOrEmpty(targetCustomer)) arguments["target_customer"] = targetCustomer;
+            if (!string.IsNullOrEmpty(customerSize)) arguments["customer_size"] = customerSize;
+            if (meta) arguments["meta"] = true;
             if (filters != null && filters.Count > 0) arguments["filters"] = filters;
             return RequestAsync("lists-api", arguments, ct);
         }
@@ -364,6 +384,12 @@ namespace BuiltWith.Sdk
             ValidateString("lookup", lookup);
             return RequestAsync("vat-api", new { lookup }, ct);
         }
+
+        public Task<SdkResult> ecommerce_categories(CancellationToken ct = default) =>
+            RequestAsync("lists-ecommerce-categories", new { }, ct, requiresKey: false);
+
+        public Task<SdkResult> primary_businesses(CancellationToken ct = default) =>
+            RequestAsync("lists-primary-businesses", new { }, ct, requiresKey: false);
 
         public Task<SdkResult> vat_types(CancellationToken ct = default)
         {
